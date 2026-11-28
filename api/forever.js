@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         results,
         page,
-        pageSize: 100,
+        pageSize: 20,
         total: searchData.page?.total || searchData.total || null,
         source: "Blizzard Battle.net static-forever-us"
       });
