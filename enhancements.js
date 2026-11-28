@@ -6,7 +6,7 @@ const ggRegion=()=>$('region')?.value||'us';
 const ggHouse=()=>{const group=ggMarketGroup(),f=ggFaction(),ids={1:{alliance:110,horde:113,neutral:116},2:{alliance:111,horde:114,neutral:117},3:{alliance:112,horde:115,neutral:118},4:{alliance:119,horde:120,neutral:121},5:{alliance:123,horde:124,neutral:125}};return ids[group][f]||110;};
 const ggMarketKey=()=>ggRegion()+'-2-'+ggHouse();
 async function ggFetchMarket(){const key=ggMarketKey();if(ggRecipesState.marketCache[key])return ggRecipesState.marketCache[key];const r=await fetch('https://auctionhouse.tk.gg/api/m/'+key);const d=await r.json();if(!r.ok)throw Error(d.error||'Could not load the selected market.');ggRecipesState.marketCache[key]=d;return d;}
-function ggStat(item,market,name){const i=(market.f||[]).indexOf(name);return i<0||!Array.isArray(item.o)?null:item.o[i];}
+function ggStat(item,market,name){const i=(market.f||market.of||[]).indexOf(name);return i<0||!Array.isArray(item.o)?null:item.o[i];}
 function ggGold(copper){return Number.isFinite(Number(copper))?Number(copper)/10000:null;}
 function ggFormat(copper){const n=Math.max(0,Math.round(Number(copper)||0));const g=Math.floor(n/10000),s=Math.floor(n%10000/100),c=n%100;return (g?g.toLocaleString()+'g ':'')+(s?s+'s ':'')+c+'c';}
 function ggSetMarket(){const f=$('marketFaction'),r=$('marketRuleset');if(f)f.value=get('faction','alliance');if(r)r.value=String(get('marketRuleset',1));if($('ruleset'))$('ruleset').value=r?.value||'1';if($('houseId'))$('houseId').value=ggHouse();}
