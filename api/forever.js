@@ -54,13 +54,21 @@ export default async function handler(req, res) {
         while (nextIcon < results.length) {
           const current = results[nextIcon++];
           try {
-            const mediaUrl = host + "/data/wow/media/item/" + current.id + "?namespace=static-forever-us&locale=en_US";
-            const mediaResponse = await fetch(mediaUrl, { headers });
-            if (!mediaResponse.ok) continue;
-            const media = await mediaResponse.json();
-            current.icon = media.assets?.find(asset => asset.key === "icon")?.value || media.assets?.[0]?.value || "";
+            const [mediaResponse, itemResponse] = await Promise.all([
+              fetch(host + "/data/wow/media/item/" + current.id + "?namespace=static-forever-us&locale=en_US", { headers }),
+              fetch(host + "/data/wow/item/" + current.id + "?namespace=static-forever-us&locale=en_US", { headers })
+            ]);
+            if (mediaResponse.ok) {
+              const media = await mediaResponse.json();
+              current.icon = media.assets?.find(asset => asset.key === "icon")?.value || media.assets?.[0]?.value || "";
+            }
+            if (itemResponse.ok) {
+              const detail = await itemResponse.json();
+              current.quality = detail.quality?.type || "COMMON";
+            }
           } catch {
             current.icon = "";
+            current.quality = "COMMON";
           }
         }
       });
