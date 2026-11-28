@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       const params = new URLSearchParams({
         "name.en_US": q,
         "_page": String(page),
-        "_pageSize": "100",
+        "_pageSize": "20",
         "_sort": "id:asc"
       });
       const searchUrl = `${host}/data/wow/search/item?${params.toString()}&namespace=static-forever-us&locale=en_US`;
@@ -47,6 +47,25 @@ export default async function handler(req, res) {
             : "";
         return { id: Number(item.id), name };
       }).filter(item => Number.isInteger(item.id) && typeof item.name === "string" && item.name.length > 0);
+
+      // Retrieve official Blizzard item icons for this search page.
+      let nextIcon = 0;
+      const iconWorkers = Array.from({ length: Math.min(5, results.length) }, async () => {
+        while (nextIcon < results.length) {
+          const current = results[nextIcon++];
+          try {
+            const mediaUrl = host + "/data/wow/media/item/" + current.id + "?namespace=static-forever-us&locale=en_US";
+            const mediaResponse = await fetch(mediaUrl, { headers });
+            if (!mediaResponse.ok) continue;
+            const media = await mediaResponse.json();
+            current.icon = media.assets?.find(asset => asset.key === "icon")?.value || media.assets?.[0]?.value || "";
+          } catch {
+            current.icon = "";
+          }
+        }
+      });
+      await Promise.all(iconWorkers);
+
       return res.status(200).json({
         results,
         page,
