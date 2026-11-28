@@ -39,8 +39,14 @@ export default async function handler(req, res) {
       if (!searchResponse.ok) return res.status(searchResponse.status).json({ error: "WoW Forever item search failed.", details: searchData });
       const results = (searchData.results || []).map(entry => {
         const item = entry.data || entry;
-        return { id: item.id, name: item.name };
-      }).filter(item => Number.isInteger(item.id) && item.name);
+        const rawName = item.name;
+        const name = typeof rawName === "string"
+          ? rawName
+          : rawName && typeof rawName === "object"
+            ? (rawName.en_US || rawName.en_GB || rawName.enUS || Object.values(rawName).find(value => typeof value === "string"))
+            : "";
+        return { id: Number(item.id), name };
+      }).filter(item => Number.isInteger(item.id) && typeof item.name === "string" && item.name.length > 0);
       return res.status(200).json({
         results,
         page,
