@@ -30,8 +30,8 @@ export default async function handler(req, res) {
       const params = new URLSearchParams({
         "name.en_US": q,
         "_page": String(page),
-        "pageSize": "100",
-        "orderby": "id"
+        "_pageSize": "100",
+        "_sort": "id:asc"
       });
       const searchUrl = `${host}/data/wow/search/item?${params.toString()}&namespace=static-forever-us&locale=en_US`;
       const searchResponse = await fetch(searchUrl, { headers });
