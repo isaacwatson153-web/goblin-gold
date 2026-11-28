@@ -321,6 +321,6 @@ function renderGoal(){if(!goldGoal){$('goalProgress').innerHTML='<div class="emp
 function updateGoal(){const n=prompt('Enter your current gold:',String(goldGoal.current));if(n!==null){goldGoal.current=Math.max(0,+n||0);put('goldGoal',goldGoal);$('goalCurrent').value=goldGoal.current;renderGoal();}}
 function removeGoal(){if(confirm('Remove your saved gold goal?')){goldGoal=null;put('goldGoal',null);renderGoal();}}
 ['flipBuy','flipSell','flipQty','flipCut','flipExtra'].forEach(id=>$(id).addEventListener('input',updateFlip));
-initProfessionGuides();
+initProfessionGuides();renderFarmDatabase();renderFlipHistory();updateFlip();if(goldGoal){$('goalName').value=goldGoal.name;$('goalCurrent').value=goldGoal.current;$('goalTarget').value=goldGoal.target;}renderGoal();
 $('version').value=get('version','Multiple versions');$('region').value=get('region','us');$('defaultRealm').value=get('realm','');$('regionpill').textContent=$('region').value.toUpperCase()+' · '+$('version').value;calc();render();
 </script></body></html>
