@@ -23,6 +23,32 @@ export default async function handler(req, res) {
     const host = "https://us.api.blizzard.com";
     const namespace = "dynamic-forever-us";
     const headers = { Authorization: `Bearer ${access_token}` };
+    if (mode === "search") {
+      const q = String(req.query.q || "").trim();
+      const page = Math.max(1, Math.min(20, Number(req.query.page) || 1));
+      if (q.length < 2) return res.status(400).json({ error: "Enter at least 2 letters to search item names." });
+      const params = new URLSearchParams({
+        "name.en_US": q,
+        "_page": String(page),
+        "pageSize": "100",
+        "orderby": "id"
+      });
+      const searchUrl = `${host}/data/wow/search/item?${params.toString()}&namespace=static-forever-us&locale=en_US`;
+      const searchResponse = await fetch(searchUrl, { headers });
+      const searchData = await searchResponse.json();
+      if (!searchResponse.ok) return res.status(searchResponse.status).json({ error: "WoW Forever item search failed.", details: searchData });
+      const results = (searchData.results || []).map(entry => {
+        const item = entry.data || entry;
+        return { id: item.id, name: item.name };
+      }).filter(item => Number.isInteger(item.id) && item.name);
+      return res.status(200).json({
+        results,
+        page,
+        pageSize: 100,
+        total: searchData.page?.total || searchData.total || null,
+        source: "Blizzard Battle.net static-forever-us"
+      });
+    }
     if (mode === "index") {
       const indexUrl = `${host}/data/wow/ruleset/${rulesetId}/auctions/index?namespace=${namespace}&locale=en_US`;
       const indexResponse = await fetch(indexUrl, { headers });
