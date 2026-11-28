@@ -246,14 +246,29 @@ function renderProfessionGuides(){
  const version=$('professionVersion').value;
  const filtered=professionData.map((p,i)=>({...p,index:i})).filter(p=>p.name.toLowerCase().includes(query)||p.kind.toLowerCase().includes(query));
  const sel=$('professionSelect');
- if(!filtered.length){$('professionGuideContent').innerHTML='<div class="empty">No professions match that search.</div>';return;}
- if(!filtered.some(p=>String(p.index)===sel.value))sel.value=String(filtered[0].index);
- const p=professionData[Number(sel.value)]||filtered[0];
- const summary=version==='classic'?p.classic:p.retail;
- const milestones=version==='classic'?['1–75 · Apprentice','75–150 · Journeyman','150–225 · Expert','225–300 · Artisan']:['Expansion skill track · Beginner','Early recipes · Build skill','Mid-track recipes · Compare costs','High-skill recipes · Specialize'];
- $('professionGuideContent').innerHTML='<div class="item-result"><div style="flex:1"><div class="eyebrow">'+esc(p.kind)+' PROFESSION</div><h2 style="font-size:22px;margin:4px 0">'+esc(p.name)+'</h2><p class="small" style="margin:0">'+esc(summary)+'</p></div></div><div class="cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+milestones.map((m,i)=>'<div class="card"><div class="metriclabel">STEP '+(i+1)+'</div><b>'+esc(m)+'</b><p class="small">'+esc(p.steps[Math.min(i,p.steps.length-1)])+'</p></div>').join('')+'</div><div class="notice">'+(version==='classic'?'Classic / WoW Forever note: the 1–300 skill bands are a general route. Some WoW Forever rulesets may add, remove or change recipes and professions; verify trainer availability in-game.':'Retail note: profession skill is split into expansion-specific tracks, so this guide gives a safe leveling method rather than mixing old expansion skill points into one total.')+'</div><div class="toolbar"><div><label>Browse another profession</label><select onchange="$(\'professionSelect\').value=this.value;renderProfessionGuides()">'+filtered.map(x=>'<option value="'+x.index+'" '+(x.index===p.index?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div></div>';
+ const previous=sel.value;
+ if(!filtered.length){sel.innerHTML='';$('professionGuideContent').innerHTML='<div class="empty">No professions match that search.</div>';return;}
+ sel.innerHTML=filtered.map(p=>'<option value="'+p.index+'">'+esc(p.name)+'</option>').join('');
+ const chosen=filtered.find(p=>String(p.index)===previous)||filtered[0];
+ sel.value=String(chosen.index);
+ const p=chosen;
+ const classic=version==='classic';
+ const stages=classic?p.classic:null;
+ const source=classic?p.source:p.retailSource;
+ const title=classic?'Classic 1–300 route':'Retail expansion-specific route';
+ const intro=classic
+  ?'This is a Classic Era-style 1–300 route. WoW Forever may change recipes, trainer availability, skill caps or materials; verify each recipe in-game before buying a full shopping list.'
+  :'Retail professions have separate skill bars for each expansion. Select the expansion skill track you want to level in-game; the steps below explain how to level that track without mixing Classic recipes into it.';
+ let body='';
+ if(classic&&stages){
+  body='<div class="notice">'+esc(intro)+'</div><div class="profession-stage-list">'+stages.map((s,i)=>'<div class="profession-stage"><div class="profession-stage-top"><span class="profession-step">STEP '+(i+1)+'</span><b>'+esc(s[0])+'</b></div><h3>'+esc(s[1])+'</h3><p><b>Materials:</b> '+esc(s[2])+'</p><p class="small">'+esc(s[3])+'</p></div>').join('')+'</div>';
+ } else {
+  body='<div class="notice">'+esc(intro)+'</div><ol class="profession-retail-steps"><li>Open your profession window and select the expansion skill bar you want to level.</li><li>Visit that expansion’s profession trainer and learn the available recipes.</li><li>Filter recipes to show those that currently grant skill points.</li><li>Compare material costs in the Auction House and choose the cheapest reliable skill-ups.</li><li>Craft in small batches and re-check recipe colours after every few points. Stop when a recipe turns grey.</li><li>Complete profession quests, first-craft bonuses and specialization unlocks as they appear in that expansion.</li><li>Use an expansion-specific recipe guide for exact materials and trainer locations.</li></ol>';
+ }
+ const availability=classic&&['Inscription','Jewelcrafting'].includes(p.name)?'<div class="notice">This profession is not in original Vanilla Classic. It was introduced in a later expansion, so it only applies if your server/ruleset has added it.</div>':'';
+ const link=source?'<p><a class="profession-source" href="'+source+'" target="_blank" rel="noreferrer">Open the full recipe-by-recipe reference guide ↗</a></p>':'<p class="small">No original Classic Era leveling route exists for this profession.</p>';
+ $('professionGuideContent').innerHTML='<div class="profession-guide-heading"><div><div class="eyebrow">'+esc(p.kind)+' PROFESSION</div><h2>'+esc(p.name)+' · '+title+'</h2></div><span class="pill">'+(classic?'Skill 1–300':'Retail')+'</span></div>'+availability+body+link;
 }
-
 function render(){ $('watchCount').textContent=watch.length;$('farmCount').textContent=farms.length;$('goldTotal').textContent=money(farms.reduce((a,b)=>a+b.gold,0));$('dashWatch').innerHTML=watch.length?watch.slice(0,5).map(w=>`<div class="farmrow"><div style="display:flex;align-items:center;gap:9px">${w.icon?`<img class="item-icon" src="${esc(w.icon)}" alt="" loading="lazy">`:''}<b>${esc(w.name)}</b></div><span>${wowMoney(w.price)}</span><span class="muted">${esc(w.market)}</span></div>`).join(''):'<div class="empty">Add items to your watchlist to see them here.</div>';$('dashFarm').innerHTML=farms.length?farms.slice(-4).reverse().map(f=>`<div class="farmrow"><b>${esc(f.name)}</b><span>${wowMoney(f.gph)}/hr</span><span class="muted">${f.minutes} min</span></div>`).join(''):'<div class="empty">Your farming sessions will appear here.</div>';$('watchTable').innerHTML=watch.map((w,i)=>`<tr><td><div style="display:flex;align-items:center;gap:9px">${w.icon?`<img class="item-icon" src="${esc(w.icon)}" alt="" loading="lazy">`:''}<span><b>${esc(w.name)}</b><div class="small">ID ${esc(w.id||'—')}</div></span></div></td><td>${esc(w.market)}</td><td>${wowMoney(w.price)}</td><td>${w.quantity??'—'}</td><td><button onclick="removeWatch(${i})">Remove</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No tracked items yet.</td></tr>';$('farmHistory').innerHTML=farms.slice().reverse().map(f=>`<div class="farmrow"><div><b>${esc(f.name)}</b><div class="small">${new Date(f.date).toLocaleString()} · ${f.minutes} min</div></div><b>${wowMoney(f.gold)}</b><span class="positive">${wowMoney(f.gph)}/hr</span></div>`).join('')||'<div class="empty">No sessions recorded.</div>';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function addDemoWatch(){watch.push({name:'Awakened Fire (demo)',id:'190311',market:'US region demo',price:125,quantity:840});put('watch',watch);render();}
