@@ -1,0 +1,63 @@
+// Vercel serverless function for WoW Forever auction snapshots.
+// Battle.net credentials must remain server-side.
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "s-maxage=180, stale-while-revalidate=300");
+  const clientId = process.env.BLIZZARD_CLIENT_ID;
+  const clientSecret = process.env.BLIZZARD_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return res.status(503).json({ error: "Set BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET in your hosting environment." });
+  const rulesetId = String(req.query.rulesetId || "2");
+  const houseId = String(req.query.houseId || "110");
+  const itemId = String(req.query.itemId || "");
+  const mode = String(req.query.mode || "item");
+  if (!["1", "2", "3", "15"].includes(rulesetId)) return res.status(400).json({ error: "Invalid WoW Forever ruleset." });
+  if (mode === "item" && !/^\d+$/.test(itemId)) return res.status(400).json({ error: "A numeric itemId is required." });
+  if (mode !== "index" && !/^\d+$/.test(houseId)) return res.status(400).json({ error: "A numeric auction house ID is required." });
+  try {
+    const tokenResponse = await fetch("https://oauth.battle.net/token", {
+      method: "POST",
+      headers: { "Authorization": "Basic " + Buffer.from(`${clientId}:${clientSecret}`).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=client_credentials"
+    });
+    if (!tokenResponse.ok) return res.status(502).json({ error: "Battle.net authentication failed." });
+    const { access_token } = await tokenResponse.json();
+    const host = "https://us.api.blizzard.com";
+    const namespace = "dynamic-forever-us";
+    const headers = { Authorization: `Bearer ${access_token}` };
+    if (mode === "index") {
+      const indexUrl = `${host}/data/wow/ruleset/${rulesetId}/auctions/index?namespace=${namespace}&locale=en_US`;
+      const indexResponse = await fetch(indexUrl, { headers });
+      const indexData = await indexResponse.json();
+      if (!indexResponse.ok) return res.status(indexResponse.status).json({ error: "Could not load the Forever auction-house index.", details: indexData });
+      return res.status(200).json(indexData);
+    }
+    const base = `${host}/data/wow/ruleset/${rulesetId}/auctions/${houseId}`;
+    const [listingResponse, commodityResponse] = await Promise.all([
+      fetch(`${base}?namespace=${namespace}&locale=en_US`, { headers }),
+      fetch(`${base}/commodities?namespace=${namespace}&locale=en_US`, { headers })
+    ]);
+    const listings = listingResponse.ok ? await listingResponse.json() : {};
+    const commodities = commodityResponse.ok ? await commodityResponse.json() : {};
+    if (!listingResponse.ok && !commodityResponse.ok) return res.status(listingResponse.status).json({ error: "Both Forever auction endpoints failed. Check the ruleset and auction-house ID." });
+    const matches = [];
+    for (const auction of (listings.auctions || [])) {
+      if (String(auction.item?.id) !== itemId) continue;
+      const totalCopper = auction.buyout ?? auction.bid;
+      if (Number.isFinite(totalCopper) && auction.quantity > 0) matches.push({ unitCopper: totalCopper / auction.quantity, quantity: auction.quantity });
+    }
+    for (const commodity of (commodities.auctions || [])) {
+      if (String(commodity.item?.id) !== itemId) continue;
+      if (Number.isFinite(commodity.unit_price)) matches.push({ unitCopper: commodity.unit_price, quantity: commodity.quantity || 1 });
+    }
+    const quantity = matches.reduce((sum, x) => sum + x.quantity, 0);
+    const prices = matches.map(x => x.unitCopper).filter(Number.isFinite).sort((a,b) => a-b);
+    return res.status(200).json({ result: {
+      itemId: Number(itemId), rulesetId: Number(rulesetId), houseId: Number(houseId),
+      priceCopper: prices.length ? prices[0] : null,
+      medianCopper: prices.length ? prices[Math.floor(prices.length / 2)] : null,
+      quantity, listings: matches.length, lastUpdated: new Date().toISOString(),
+      source: "Blizzard Battle.net dynamic-forever-us"
+    }});
+  } catch (error) {
+    return res.status(502).json({ error: "Could not retrieve WoW Forever auction data." });
+  }
+}
